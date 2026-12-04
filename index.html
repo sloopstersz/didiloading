@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>No Big Didicamel</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #000; overflow: hidden;
+    font-family: "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+    color: #fff; user-select: none; -webkit-user-select: none;
+  }
+
+  /* ---------- slides ---------- */
+  #stage {
+    position: absolute; inset: 0;
+    -webkit-perspective: 1400px; perspective: 1400px;
+  }
+  .slide {
+    position: absolute; inset: 0;
+    opacity: 0;
+    -webkit-transition: opacity 1.2s ease; transition: opacity 1.2s ease;
+  }
+  .slide.on { opacity: 1; }
+
+  /* the tilted picture card behind the character */
+  .card {
+    position: absolute;
+    left: 11%; top: 11%; width: 78%; height: 66%;
+    background-size: cover; background-position: center;
+    box-shadow: 0 30px 80px rgba(0,0,0,.9);
+    -webkit-transform-origin: 50% 50%; transform-origin: 50% 50%;
+    -webkit-transition: -webkit-transform 11s linear; transition: transform 11s linear;
+  }
+  .card::after { /* colour grade, like the GTA cards */
+    content: ""; position: absolute; inset: 0;
+    background: var(--grade, transparent); mix-blend-mode: soft-light;
+  }
+  .card::before { /* slight vignette */
+    content: ""; position: absolute; inset: 0; z-index: 1;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.45) 100%);
+  }
+
+  /* the character cut-out, standing in front of the card */
+  .char {
+    position: absolute; bottom: 0;
+    height: 86%;
+    -webkit-filter: drop-shadow(0 0 30px rgba(0,0,0,.7)); filter: drop-shadow(0 0 30px rgba(0,0,0,.7));
+    /* slides in, then keeps drifting slowly across like the GTA V screens */
+    -webkit-transition: -webkit-transform 11s cubic-bezier(.15,.55,.35,1); transition: transform 11s cubic-bezier(.15,.55,.35,1);
+  }
+
+  /* ---------- logo bottom left ---------- */
+  #logo {
+    position: absolute; left: 2.2%; bottom: 3%;
+    width: 18%; max-width: 330px;
+    -webkit-filter: drop-shadow(0 4px 12px rgba(0,0,0,.9)); filter: drop-shadow(0 4px 12px rgba(0,0,0,.9));
+    z-index: 10;
+  }
+
+  /* ---------- tip box ---------- */
+  #tip {
+    position: absolute; left: 8.5%; top: 51%;
+    width: 17%; min-width: 230px;
+    background: rgba(0,0,0,.78);
+    border: 1px solid rgba(255,255,255,.12);
+    padding: 10px 14px 12px 14px;
+    font-size: 15px; line-height: 1.32; color: #f2f2f2;
+    z-index: 10;
+    -webkit-transition: opacity .5s ease; transition: opacity .5s ease;
+  }
+  #tip .i {
+    display: inline-block; width: 17px; height: 17px; line-height: 17px;
+    border-radius: 50%; background: #fff; color: #000;
+    font: bold 13px Georgia, serif; text-align: center;
+    margin-right: 6px; vertical-align: 1px;
+  }
+  #tip.fade { opacity: 0; }
+
+  /* ---------- status bottom right ---------- */
+  #status {
+    position: absolute; right: 3%; bottom: 4.2%;
+    font-size: 17px; color: #fff; text-shadow: 0 2px 6px #000;
+    z-index: 10; white-space: nowrap;
+  }
+  #status .spin {
+    display: inline-block; width: 16px; height: 16px; margin-left: 10px;
+    border: 2px solid rgba(255,255,255,.95); border-right-color: transparent;
+    border-radius: 50%; vertical-align: -3px;
+    -webkit-animation: spin .8s linear infinite; animation: spin .8s linear infinite;
+  }
+  @-webkit-keyframes spin { to { -webkit-transform: rotate(360deg); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #bar {
+    position: absolute; right: 3%; bottom: 2.6%; width: 260px; height: 3px;
+    background: rgba(255,255,255,.15); z-index: 10;
+  }
+  #bar div { height: 100%; width: 0; background: #fff; -webkit-transition: width .4s; transition: width .4s; }
+  #file {
+    position: absolute; right: 3%; bottom: 7.6%;
+    font-size: 12px; color: rgba(255,255,255,.55); z-index: 10;
+    max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;
+  }
+
+  /* server name top left, small */
+  #server {
+    position: absolute; left: 2.2%; top: 3%;
+    font-size: 13px; letter-spacing: .08em; color: rgba(255,255,255,.55);
+    text-transform: uppercase; z-index: 10;
+  }
+
+  /* click-to-play music fallback (some clients block autoplay) */
+  #sound {
+    position: absolute; right: 3%; top: 3%; z-index: 11;
+    font-size: 12px; color: rgba(255,255,255,.6); cursor: pointer;
+    border: 1px solid rgba(255,255,255,.25); padding: 4px 9px; display: none;
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<img id="logo" src="assets/logo.png" alt="No Big Didicamel">
+<div id="server"></div>
+<div id="tip"><span class="i">i</span><span id="tiptext"></span></div>
+<div id="file"></div>
+<div id="status"><span id="statustext">Loading No Big Didicamel</span><span class="spin"></span></div>
+<div id="bar"><div></div></div>
+<div id="sound">&#9658; MUSIC</div>
+
+<audio id="music" src="assets/music.mp3" autoplay loop preload="auto"></audio>
+
+<script>
+// ---------------------------------------------------------------------
+// Slides: a tilted map picture with a company character in front of it.
+// tilt = [rotateY, rotateX, rotateZ] at the start; it slowly settles.
+// ---------------------------------------------------------------------
+var SLIDES = [
+  {bg: "assets/bg_7twelve.jpg", ch: "assets/char_nurples.png", side: "right", grade: "rgba(150,60,220,.35)", tilt: [-9, 3, -1.5]},
+  {bg: "assets/bg_choke.jpg",   ch: "assets/char_epic.png",    side: "center", grade: "rgba(255,80,60,.25)", tilt: [8, -2, 1.5]},
+  {bg: "assets/bg_flags.jpg",   ch: "assets/char_muppets.png", side: "wide",  grade: "rgba(60,200,90,.30)", tilt: [-7, -3, 1]},
+  {bg: "assets/bg_italian.jpg", ch: "assets/char_poopen.png",  side: "left",  grade: "rgba(255,200,120,.30)", tilt: [10, 2, -1]}
+];
+var SLIDE_SECONDS = 10;
+
+var TIPS = [
+  "Every company has a WEEKLY QUOTA. Miss it by Sunday and the company goes bankrupt - and everyone in it loses their cash.",
+  "The company that makes the least each week cracks off the TOP TEAMS board and gets replaced by PURPLENURPLES or MONEYMUPPETS.",
+  "Bring a project home and your company gets $1,500 - and every one of you gets $750 on top.",
+  "A case of real cash is worth $1,000 to your company, split between everyone in it.",
+  "Lose your captain and everybody in the company pays for it. Keep the captain alive.",
+  "Survive the day and you keep your gear for tomorrow. Die and it's gone.",
+  "Fridays are always a Dead Drop. Be the first company to get the project back to your office.",
+  "Use the phone to make deals. Anyone standing near the other phone can hear you - and read the texts.",
+  "The fake cash cases your captain buys come out of the company's money, not his pocket.",
+  "Someone on your team might be a RAT, planted to take out your captain. Watch your back.",
+  "The Equalizer doesn't work for anybody. If you see him, run.",
+  "Kills don't pay. Profit does. Bring things home.",
+  "Joined mid-day? You can spawn as a civilian and watch the deals go down.",
+  "Your company's money only goes down when your captain dies - so protect the boss.",
+  "Press F2 for the company screen. Type !dealhelp for the full rules.",
+  "Every week the map vote decides where the next week is played. The event carries on wherever you go.",
+  "Last place three days in a row? Your company gets a $500 underdog bonus for every player."
+];
+var TIP_SECONDS = 8;
+
+// ---------------------------------------------------------------------
+var stage = document.getElementById("stage");
+var built = [];
+
+function placeChar(img, side) {
+  if (side === "left")       { img.style.left = "14%"; }
+  else if (side === "right") { img.style.right = "14%"; }
+  else if (side === "wide")  { img.style.left = "22%"; img.style.height = "74%"; }
+  else                       { img.style.left = "50%"; img.style.marginLeft = "-12%"; }
+}
+
+// Card: tilt settles + a slow push in, drifting the opposite way to the
+// character (parallax). k = 1 at the start, 0.6 at the end.
+function tiltCss(t, k, drift) {
+  return "translateX(" + drift + "px) rotateY(" + (t[0] * k) + "deg) rotateX(" + (t[1] * k) + "deg) rotateZ(" + (t[2] * k) + "deg) scale(" + (1 + (1 - k) * 0.1) + ")";
+}
+// Which way the character slides: in from the side he stands on.
+function slideDir(s) { return (s.side === "left") ? -1 : 1; }
+
+SLIDES.forEach(function (s) {
+  var el = document.createElement("div");
+  el.className = "slide";
+  var card = document.createElement("div");
+  card.className = "card";
+  card.style.backgroundImage = "url(" + s.bg + ")";
+  card.style.setProperty("--grade", s.grade);
+  var img = document.createElement("img");
+  img.className = "char";
+  img.src = s.ch;
+  placeChar(img, s.side);
+  el.appendChild(card);
+  el.appendChild(img);
+  stage.appendChild(el);
+  built.push({el: el, card: card, img: img, s: s});
+});
+
+var cur = -1;
+function showSlide(i) {
+  var b = built[i];
+  // reset to the starting tilt with no transition, then let it drift
+  b.card.style.webkitTransition = b.card.style.transition = "none";
+  b.img.style.webkitTransition = b.img.style.transition = "none";
+  var dir = slideDir(b.s);
+  var start = tiltCss(b.s.tilt, 1, -dir * 12);
+  b.card.style.webkitTransform = b.card.style.transform = start;
+  b.img.style.webkitTransform = b.img.style.transform = "translateX(" + (dir * 160) + "px) scale(1.03)";
+  void b.card.offsetWidth;
+  b.card.style.webkitTransition = b.card.style.transition = "";
+  b.img.style.webkitTransition = b.img.style.transition = "";
+  var end = tiltCss(b.s.tilt, 0.6, dir * 18);
+  b.card.style.webkitTransform = b.card.style.transform = end;
+  b.img.style.webkitTransform = b.img.style.transform = "translateX(" + (-dir * 45) + "px) scale(1)";
+  built.forEach(function (o, j) { o.el.className = "slide" + (j === i ? " on" : ""); });
+}
+function nextSlide() { cur = (cur + 1) % built.length; showSlide(cur); }
+cur = Math.floor(Math.random() * built.length) - 1;
+nextSlide();
+setInterval(nextSlide, SLIDE_SECONDS * 1000);
+
+// tips, in a shuffled order
+var tipOrder = TIPS.map(function (_, i) { return i; }).sort(function () { return Math.random() - 0.5; });
+var tipIdx = 0, tipBox = document.getElementById("tip"), tipText = document.getElementById("tiptext");
+function nextTip() {
+  tipBox.className = "fade";
+  setTimeout(function () {
+    tipText.textContent = TIPS[tipOrder[tipIdx % tipOrder.length]];
+    tipIdx++;
+    tipBox.className = "";
+  }, 500);
+}
+tipText.textContent = TIPS[tipOrder[0]]; tipIdx = 1;
+setInterval(nextTip, TIP_SECONDS * 1000);
+
+// music (fallback button if autoplay is blocked)
+var music = document.getElementById("music"), soundBtn = document.getElementById("sound");
+music.volume = 0.45;
+function tryPlay() {
+  var p = music.play();
+  if (p && p.catch) p.catch(function () { soundBtn.style.display = "block"; });
+}
+soundBtn.onclick = function () { music.play(); soundBtn.style.display = "none"; };
+tryPlay();
+
+// ---------------------------------------------------------------------
+// Garry's Mod loading screen callbacks
+// ---------------------------------------------------------------------
+var needed = 0, remaining = 0;
+var statusText = document.getElementById("statustext"), fileEl = document.getElementById("file"), barEl = document.querySelector("#bar div");
+function setBar() {
+  if (needed > 0) barEl.style.width = Math.max(0, Math.min(100, (1 - remaining / needed) * 100)) + "%";
+}
+function GameDetails(servername, serverurl, mapname, maxplayers, steamid, gamemode, volume, language) {
+  document.getElementById("server").textContent = servername + (mapname ? "  -  " + mapname : "");
+  if (typeof volume === "number" && volume >= 0) music.volume = Math.min(1, volume) * 0.6;
+}
+function SetFilesTotal(total) { needed = total; remaining = total; setBar(); }
+function SetFilesNeeded(n) { remaining = n; setBar(); }
+function DownloadingFile(fileName) {
+  fileEl.textContent = fileName;
+  remaining = Math.max(0, remaining - 1); setBar();
+}
+function SetStatusChanged(status) {
+  statusText.textContent = status;
+  if (/sending client info|starting lua|client info/i.test(status)) barEl.style.width = "100%";
+}
+</script>
+</body>
+</html>
