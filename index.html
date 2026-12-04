@@ -13,11 +13,11 @@
 
   /* ---------- slides ---------- */
   #stage {
-    position: absolute; inset: 0;
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%;
     -webkit-perspective: 1400px; perspective: 1400px;
   }
   .slide {
-    position: absolute; inset: 0;
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%;
     opacity: 0;
     -webkit-transition: opacity 1.2s ease; transition: opacity 1.2s ease;
   }
@@ -32,12 +32,12 @@
     -webkit-transform-origin: 50% 50%; transform-origin: 50% 50%;
     -webkit-transition: -webkit-transform 11s linear; transition: transform 11s linear;
   }
-  .card::after { /* colour grade, like the GTA cards */
-    content: ""; position: absolute; inset: 0;
-    background: var(--grade, transparent); mix-blend-mode: soft-light;
+  .card .grade { /* colour grade, like the GTA cards */
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%;
+    opacity: .55; mix-blend-mode: soft-light;
   }
   .card::before { /* slight vignette */
-    content: ""; position: absolute; inset: 0; z-index: 1;
+    content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; z-index: 1;
     background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.45) 100%);
   }
 
@@ -128,7 +128,10 @@
 <div id="bar"><div></div></div>
 <div id="sound">&#9658; MUSIC</div>
 
-<audio id="music" src="assets/music.mp3" autoplay loop preload="auto"></audio>
+<audio id="music" autoplay loop preload="auto">
+  <source src="assets/music.ogg" type="audio/ogg">
+  <source src="assets/music.mp3" type="audio/mpeg">
+</audio>
 
 <script>
 // ---------------------------------------------------------------------
@@ -189,7 +192,10 @@ SLIDES.forEach(function (s) {
   var card = document.createElement("div");
   card.className = "card";
   card.style.backgroundImage = "url(" + s.bg + ")";
-  card.style.setProperty("--grade", s.grade);
+  var grade = document.createElement("div");
+  grade.className = "grade";
+  grade.style.background = s.grade;
+  card.appendChild(grade);
   var img = document.createElement("img");
   img.className = "char";
   img.src = s.ch;
@@ -241,7 +247,7 @@ setInterval(nextTip, TIP_SECONDS * 1000);
 var music = document.getElementById("music"), soundBtn = document.getElementById("sound");
 music.volume = 0.45;
 function tryPlay() {
-  var p = music.play();
+  var p = music.play ? music.play() : null;
   if (p && p.catch) p.catch(function () { soundBtn.style.display = "block"; });
 }
 soundBtn.onclick = function () { music.play(); soundBtn.style.display = "none"; };
