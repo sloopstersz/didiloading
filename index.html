@@ -128,7 +128,7 @@
 <div id="bar"><div></div></div>
 <div id="sound">&#9658; MUSIC</div>
 
-<audio id="music" autoplay loop preload="auto">
+<audio id="music" loop preload="none">
   <source src="assets/music.ogg" type="audio/ogg">
   <source src="assets/music.mp3" type="audio/mpeg">
 </audio>
@@ -142,7 +142,8 @@ var SLIDES = [
   {bg: "assets/bg_7twelve.jpg", ch: "assets/char_nurples.png", side: "right", grade: "rgba(150,60,220,.35)", tilt: [-9, 3, -1.5]},
   {bg: "assets/bg_choke.jpg",   ch: "assets/char_epic.png",    side: "center", grade: "rgba(255,80,60,.25)", tilt: [8, -2, 1.5]},
   {bg: "assets/bg_flags.jpg",   ch: "assets/char_muppets.png", side: "wide",  grade: "rgba(60,200,90,.30)", tilt: [-7, -3, 1]},
-  {bg: "assets/bg_italian.jpg", ch: "assets/char_poopen.png",  side: "left",  grade: "rgba(255,200,120,.30)", tilt: [10, 2, -1]}
+  {bg: "assets/bg_italian.jpg", ch: "assets/char_poopen.png",  side: "left",  grade: "rgba(255,200,120,.30)", tilt: [10, 2, -1]},
+  {bg: "assets/bg_club.jpg",    ch: "assets/char_shootout.png", side: "shootout", grade: "rgba(40,190,255,.30)", tilt: [-8, 2, 1.5]}
 ];
 var SLIDE_SECONDS = 10;
 
@@ -175,6 +176,7 @@ function placeChar(img, side) {
   if (side === "left")       { img.style.left = "14%"; }
   else if (side === "right") { img.style.right = "14%"; }
   else if (side === "wide")  { img.style.left = "22%"; img.style.height = "74%"; }
+  else if (side === "shootout") { img.style.left = "17%"; img.style.height = "68%"; }
   else                       { img.style.left = "50%"; img.style.marginLeft = "-12%"; }
 }
 
@@ -251,7 +253,12 @@ function tryPlay() {
   if (p && p.catch) p.catch(function () { soundBtn.style.display = "block"; });
 }
 soundBtn.onclick = function () { music.play(); soundBtn.style.display = "none"; };
-tryPlay();
+// Start the music once the pictures are in, so they show up first on slow
+// connections (the music streams, it doesn't wait for the whole file).
+var musicStarted = false;
+function startMusic() { if (musicStarted) return; musicStarted = true; tryPlay(); }
+window.addEventListener("load", startMusic);
+setTimeout(startMusic, 2500);
 
 // ---------------------------------------------------------------------
 // Garry's Mod loading screen callbacks
